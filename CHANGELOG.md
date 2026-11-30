@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-11-30 **1.4.4**
+    - The architecture of the image and its cron program is documented in `ARCHITECTURE.md`, with diagrams
+
 - 2026-10-22 **1.4.3**
     - The times of the daily, weekly, monthly and yearly periodic directories are set at deployment with `CRON_DAILY`, `CRON_WEEKLY`, `CRON_MONTHLY` and `CRON_YEARLY`; without them the times stay 02:00, Saturday 03:00, the 1st at 05:00 and 1 January at 01:00
     - A value that is not a schedule stops the start with the name of the variable, so it can never add a command to the crontab

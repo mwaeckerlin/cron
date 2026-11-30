@@ -10,7 +10,7 @@ A cron container usually carries a complete shell and a toolbox so that any job 
 - every job's output in the container log, failures always logged
 - a broken crontab stops the start with file, line and cause
 
-All features are listed in [FEATURES.md](FEATURES.md), all tests in [TESTS.md](TESTS.md).
+All features are listed in [FEATURES.md](FEATURES.md), all tests in [TESTS.md](TESTS.md), the architecture is described in [ARCHITECTURE.md](ARCHITECTURE.md); `npm run build:doc` renders its diagrams with PlantUML.
 
 The image is a runtime base image: it is the `FROM` of the final stage of your image. It is built via the build-only [mwaeckerlin/very-base](https://github.com/mwaeckerlin/very-base) and ships on the runtime base [mwaeckerlin/scratch](https://github.com/mwaeckerlin/scratch).
 
@@ -144,8 +144,8 @@ At start every crontab is checked. A wrong field, shell syntax, an unclosed quot
 The same check runs without starting, and prints each job's next run:
 
 ```sh
-$ docker run --rm my-cron-image --check
-$ docker run --rm my-cron-image --check --at 2026-12-31T23:59
+docker run --rm my-cron-image --check
+docker run --rm my-cron-image --check --at 2026-12-31T23:59
 ```
 
 `--at` takes a local time, or UTC with a trailing `Z`. A file name after `--check` checks that file instead of `/etc/cron.d`.
@@ -153,10 +153,10 @@ $ docker run --rm my-cron-image --check --at 2026-12-31T23:59
 ## Development
 
 ```sh
-$ npm run build   # builds mwaeckerlin/cron and the demo image
-$ npm start       # runs both in the foreground, stop with Ctrl+C
-$ npm test        # docs contract, image contract, end to end suite
-$ npm run deploy  # pushes both images to Docker Hub
+npm run build   # builds mwaeckerlin/cron and the demo image
+npm start       # runs both in the foreground, stop with Ctrl+C
+npm test        # docs contract, image contract, end to end suite
+npm run deploy  # pushes both images to Docker Hub
 ```
 
 `npm test` checks that every feature in [FEATURES.md](FEATURES.md) has a test in [TESTS.md](TESTS.md), that both images contain no shell, no busybox and no perl, and runs the end to end suite in `tests/e2e/`: an image derived as shown above runs real jobs every minute, so the suite takes about two minutes.
