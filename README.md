@@ -1,8 +1,10 @@
-# Run Cron Jobs in Docker
+# Shell-free cron
 
-[mwaeckerlin/cron](https://hub.docker.com/r/mwaeckerlin/cron) is a cron base image below 1MB without a shell: derive from it, copy in the programs your jobs call, add a schedule, done.
+**Schedule container jobs without installing a shell.**
 
-A cron container usually carries a complete shell and a toolbox so that any job line can run. This image carries only the cron program. Your derived image adds exactly the tools its jobs need — `rsync`, `pg_dump`, `curl`, your own binary — and nothing else, so a compromised job finds no shell to continue with.
+[mwaeckerlin/cron](https://hub.docker.com/r/mwaeckerlin/cron) is a runtime base that executes scheduled programs directly. A derived image adds its commands and a crontab. Add the tools each job needs, such as `rsync`, `pg_dump`, `curl` or an application binary; the base image contains only the cron program and its configuration.
+
+Earlier builds of the base image were below 1MB. A derived image's size also depends on the programs and libraries its jobs require.
 
 - no shell, no busybox, no interpreter: jobs run their program directly
 - runs, and runs its jobs, as the unprivileged user `somebody`
@@ -14,16 +16,16 @@ All features are listed in [FEATURES.md](FEATURES.md), all tests in [TESTS.md](T
 
 The image is a runtime base image: it is the `FROM` of the final stage of your image. It is built via the build-only [mwaeckerlin/very-base](https://github.com/mwaeckerlin/very-base) and ships on the runtime base [mwaeckerlin/scratch](https://github.com/mwaeckerlin/scratch).
 
-## Deriving an Image
+## Operators
+
+### Derived image
 
 Install the programs in a build stage from [mwaeckerlin/very-base](https://github.com/mwaeckerlin/very-base), collect them with their libraries in `/root/`, and copy that tree onto the cron image:
 
 ```Dockerfile
 FROM mwaeckerlin/very-base AS build
 RUN $PKG_INSTALL rsync
-RUN tar cph $(which rsync) \
-    $(ldd $(which rsync) | sed -n 's,.* => \([^ ]*\) .*,\1,p') \
-    | tar xpC /root/
+RUN tar cph $(which rsync) $(ldd $(which rsync) | sed -n 's,.* => \([^ ]*\) .*,\1,p') | tar xpC /root/
 
 FROM mwaeckerlin/cron
 COPY --from=build /root/ /
@@ -39,9 +41,9 @@ With the crontab file `backup`:
 
 The directory [demo/](demo/) holds a complete example, which `npm start` builds and runs.
 
-## Schedules
+### Schedules
 
-### Crontab Files
+#### Crontab files
 
 Every file in `/etc/cron.d` is a crontab. A file name may only contain letters, digits, `_` and `-`; any other file is ignored, and the log says so.
 
@@ -61,7 +63,7 @@ Instead of the five fields a line may start with `@reboot` (once at container st
 
 A line `NAME=value` sets an environment variable for the jobs below it in the same file. Every job also gets the environment of the container.
 
-### Variables in Crontab Lines
+#### Environment expansion
 
 Before a line is read, every `${NAME}` in it is replaced by that variable of the container environment, in the time fields as in the command. A derived image sets defaults with `ENV`, and a deployment overrides them:
 
@@ -76,13 +78,13 @@ ${RSYNC_SCHEDULE} rsync ${RSYNC_OPTIONS} /source/ /target/
 
 The value is split into arguments like the rest of the line; `-avP --delete` becomes two arguments, `"${RSYNC_OPTIONS}"` in quotes one. It reaches no shell. A variable that is not set stops the start with file, line and name, and `--check` shows the lines with the values filled in.
 
-### Commands Without a Shell
+#### Command arguments
 
 The command is split into arguments and executed directly; the program is found by its path or in `PATH`. `"double"` and `'single'` quotes and backslash escapes work as in a shell. Everything else a shell would do is refused at start with a message: pipes, redirections, `;`, `&`, `$` other than the `${NAME}` above, command substitution. Quoted, these characters are passed on as text.
 
 A job that needs a pipeline or a script belongs in a program of its own; a script runs when the derived image brings its interpreter along.
 
-### Periodic Directories
+#### Periodic directories
 
 Every executable file in one of these directories runs at its interval, one after the other in name order:
 
@@ -101,7 +103,7 @@ Every executable file in one of these directories runs at its interval, one afte
 
 The schedule for these directories is the crontab `/etc/cron.d/periodic`. The times of the daily, weekly, monthly and yearly directories come from the variables in [Configuration](#configuration), so a deployment moves them without a new image; a derived image may still replace the whole crontab.
 
-## Configuration
+### Configuration
 
 | Variable | Default | Effect |
 | --- | --- | --- |
@@ -118,7 +120,7 @@ A schedule variable takes the five time fields of a crontab line or one of `@reb
 docker run --rm -e "CRON_DAILY=30 4 * * *" mwaeckerlin/cron --check /etc/cron.d/periodic
 ```
 
-## Log
+### Logs
 
 Everything goes to the container log. The output and error output of a job stand below a header with its file, line and command, here from the demo:
 
@@ -137,7 +139,7 @@ A job that fails is logged with its exit status and duration:
 
 On stop the container ends at once with status 0; a job that is still running ends with it.
 
-## Checking a Crontab
+### Crontab validation
 
 At start every crontab is checked. A wrong field, shell syntax, an unclosed quote, a variable that is not set, a missing or not executable program, or a date that never occurs (`0 0 30 2 *`) stops the start, and every error is named with file and line.
 
@@ -163,12 +165,12 @@ npm run deploy  # pushes both images to Docker Hub
 
 The cron program is [cron.cpp](cron.cpp), compiled statically in the build stage of the [Dockerfile](Dockerfile).
 
-On every push and once a week, [.github/workflows/docker.yml](.github/workflows/docker.yml) builds both images for amd64 and arm64, runs `npm test` on each architecture and publishes them on Docker Hub; a red test stops the publication.
+The reusable workflow called by [.github/workflows/docker.yml](.github/workflows/docker.yml) builds both images for amd64 and arm64, runs `npm test` on each architecture and publishes them on Docker Hub. Pushes build immediately; the hourly check also rebuilds when a source changes or the published image is a week old. A failed test stops publication.
 
 ## Internals
 
-The image had used Alpine's `crond` until version 1.4.0. `crond` hands every job line to `/bin/sh`, so the image had to carry busybox with a shell and all its tools. `cron.cpp` replaces it: it reads the same crontab syntax, splits the command line itself and starts the program with `execv`, as the other headless images of this family start their service from a small C++ init.
+`cron.cpp` reads crontab syntax, splits each command into arguments and starts the program with `execv`. Earlier versions through 1.4.0 used Alpine's `crond`, which invokes `/bin/sh` for every job and therefore required busybox in the runtime.
 
 `cron` is PID 1 of the container. It collects every ended process, also the ones a job left behind. On `SIGTERM` or `SIGINT` it exits with status 0, and the kernel then ends every process left in the container.
 
-A clock that jumps forward by up to five minutes runs the jobs of the minutes in between; a larger jump runs only the current minute, and a jump backwards runs nothing twice.
+A clock that jumps forward by up to five minutes runs the jobs of the minutes in between; a larger jump runs only the current minute. After a jump backwards, no job runs until the clock passes the newest minute that already ran, so no minute runs twice; the jobs of the minutes after it run on schedule again.

@@ -1,5 +1,9 @@
 # e2e stack of mwaeckerlin/cron, driven by tests/run-e2e.sh
 #
+# The script sets the project name and the image tags (COMPOSE_PROJECT_NAME,
+# E2E_RUN, E2E_OWNER), so two runs, also of two checkouts, share no container,
+# network or image.
+#
 # `base` builds mwaeckerlin/cron from this project's source; every other
 # image takes it through `additional_contexts`, so the suite always tests
 # the image of this run. A plain `FROM mwaeckerlin/cron` resolves to Docker
@@ -9,16 +13,21 @@
 # `demo` is the example image of the project, `broken` carries a crontab
 # with an error and must refuse to start.
 
-name: cron-e2e
+# the machine queue attributes the containers to the run that started them
+x-labels: &labels
+  claude.machine-run: ${PACTA_LOCK_HOLDER_MACHINE:-}
+  cron.e2e-owner: ${E2E_OWNER:?run the stack through tests/run-e2e.sh}
 
 services:
 
   base:
-    image: mwaeckerlin/cron-e2e-base
+    labels: *labels
+    image: mwaeckerlin/cron-e2e-base:${E2E_RUN:?run the stack through tests/run-e2e.sh}
     build: ../..
 
   cron:
-    image: mwaeckerlin/cron-e2e
+    labels: *labels
+    image: mwaeckerlin/cron-e2e:${E2E_RUN:?run the stack through tests/run-e2e.sh}
     build:
       context: .
       additional_contexts:
@@ -30,14 +39,16 @@ services:
       CRON_E2E_WORDS: "words from the environment"
 
   demo:
-    image: mwaeckerlin/cron-e2e-demo
+    labels: *labels
+    image: mwaeckerlin/cron-e2e-demo:${E2E_RUN:?run the stack through tests/run-e2e.sh}
     build:
       context: ../../demo
       additional_contexts:
         mwaeckerlin/cron: service:base
 
   broken:
-    image: mwaeckerlin/cron-e2e-broken
+    labels: *labels
+    image: mwaeckerlin/cron-e2e-broken:${E2E_RUN:?run the stack through tests/run-e2e.sh}
     build:
       context: broken
       additional_contexts:

@@ -3,7 +3,7 @@
 - **Subject:** the base image `mwaeckerlin/cron` with its program `cron.cpp`, and the example image `mwaeckerlin/cron-demo`, as the repository builds and publishes them
 - **Audience:** developers who derive an image with scheduled jobs, operators who run such an image, developers who change `cron.cpp`
 - **Basis:** `cron.cpp`, `Dockerfile`, `periodic`, `demo/`, `docker-compose.yml`, `tests/`, `.github/workflows/docker.yml`, [FEATURES.md](FEATURES.md), [README.md](README.md)
-- **Date:** 2026-10-30
+- **Date:** 2026-12-01
 
 ## 1. Introduction and Goals
 
@@ -11,7 +11,7 @@
 
 ### 1.1 Requirements Overview
 
-The developer comes to run his programs on a schedule in a container that carries those programs and nothing else. The path, from [FEATURES.md](FEATURES.md):
+A derived image adds the programs its scheduled jobs need and their crontab entries. An operator validates the schedule, starts the container and reads job output and status in its log. [FEATURES.md](FEATURES.md) lists the supported behaviour.
 
 ![User story](cron-user-story.svg)
 
@@ -136,7 +136,7 @@ eng --> cron : starts /usr/bin/cron as PID 1
 
 | Decision | Reason | Feature |
 | --- | --- | --- |
-| An own program in place of the cron daemon of the [Linux distribution](#linux-distribution) | That daemon hands every line to `/bin/sh`, so the image would need busybox with a shell. | F4, F11 |
+| A dedicated program replaces the cron daemon of the [Linux distribution](#linux-distribution). | That daemon hands every line to `/bin/sh`, so the image would need busybox with a shell. | F4, F11 |
 | The command is split into arguments with quotes and backslash escapes, and shell syntax is refused. | Nothing in the image would interpret it, and a silent misreading is worse than an error. | F4 |
 | Every [crontab](#crontab) is read and checked completely before the first job. | An error appears at the start, with every other error, instead of at the hour the job is due. | F8 |
 | `${NAME}` is filled in before a line is parsed. | Schedules and options become `ENV` defaults that a deployment overrides. | F12, F13 |
@@ -251,7 +251,7 @@ cron -> log : FAILED <file>:<line>: exit status <n> after <s>s\n(start and end w
 
 </details>
 
-A clock that jumps forward by up to five minutes runs the jobs of the minutes in between; a larger jump runs only the current minute, and a jump backwards runs nothing twice. An output line without a newline is passed on once it reaches 64KB. The header is repeated whenever the output of another job or a message of `cron` came in between.
+A clock that jumps forward by up to five minutes runs the jobs of the minutes in between; a larger jump runs only the current minute. After a jump backwards, no job runs until the clock passes the newest minute that already ran, so no minute runs twice; the jobs of the minutes after it run on schedule again. An output line without a newline is passed on once it reaches 64KB. The header is repeated whenever the output of another job or a message of `cron` came in between.
 
 ### 6.3 Stop
 
@@ -287,7 +287,7 @@ deploy --> reg : join into all tags
 
 </details>
 
-`.github/workflows/docker.yml` calls the shared workflow `mwaeckerlin/scratch/.github/workflows/docker-image.yml@master` with `test: npm test` on every push to `master`, every hour at minute 17 and on a manual start; the hourly run builds only when a parent image or a download changed or the published image is a week old. A native runner per architecture runs `docker compose build`, the docs contract, the image contract and the end-to-end suite, then `npm run deploy` under the architecture tag; the job `deploy` joins both. A red test stops the publication. With version 1.4.4 of `package.json` each of the two images is published as `latest`, `<YYYYMMDD>`, `1.4.4` and `1.4.4-<YYYYMMDD>`. The token comes from the secret `DOCKERHUB_TOKEN`.
+`.github/workflows/docker.yml` calls the shared workflow `mwaeckerlin/scratch/.github/workflows/docker-image.yml@master` with `test: npm test` on pushes to `master`, every hour at minute 17 and on a manual start. The hourly run builds for changed sources, a missing version tag or an image at least seven days old. Each native architecture runner builds both images, runs the documentation, unit, image and end-to-end tests, then pushes the architecture tags. The `deploy` job joins both architectures under `latest`, `<YYYYMMDD>`, `<version>` and `<version>-<YYYYMMDD>`, with the version from `package.json`. A failed test stops publication, which uses the secret `DOCKERHUB_TOKEN`.
 
 ### 7.2 Operation
 
@@ -334,7 +334,7 @@ Every line of `cron` itself starts with `**** cron:`. Job output stands below a 
 
 ### 8.4 Tests
 
-`npm test` runs `tests/docs-contract.sh`, `tests/image-contract.sh` over `mwaeckerlin/cron` and `mwaeckerlin/cron-demo`, and `tests/run-e2e.sh`. The end-to-end stack `tests/e2e/docker-compose.yml` builds `mwaeckerlin/cron` from the source as `base` and derives every other image from it through `additional_contexts`: an image with real programs and [crontabs](#crontab), the demo image, and an image with a broken [crontab](#crontab) that must not start. Real jobs run every minute, so the suite takes about two minutes.
+`npm test` runs `tests/docs-contract.sh`, `tests/run-unit.sh`, `tests/e2e-ownership.sh`, `tests/image-contract.sh` over `mwaeckerlin/cron` and `mwaeckerlin/cron-demo`, and `tests/run-e2e.sh`. Each e2e run uses a compose project and image tags of its own, takes the lock of its checkout first and removes only a stack whose containers carry the owner label of the checkout. The end-to-end stack `tests/e2e/docker-compose.yml` builds `mwaeckerlin/cron` from the source as `base` and derives every other image from it through `additional_contexts`: an image with real programs and [crontabs](#crontab), the demo image, and an image with a broken [crontab](#crontab) that must not start. Real jobs run every minute, so the suite takes about two minutes.
 
 ## 9. Architecture Decisions
 
@@ -343,7 +343,7 @@ Every line of `cron` itself starts with `**** cron:`. Job output stands below a 
 | Own cron program | The cron daemon of the [Linux distribution](#linux-distribution), used up to version 1.4.0 | That daemon needs a shell for every job line. |
 | Refuse shell syntax | Pass it on as text | A pipe written in a [crontab](#crontab) would run as an argument without a word. |
 | Stop at the first start on any error | Skip the faulty line | A missing job would only show at the hour it is due. |
-| Catch up at most five minutes | Run every missed minute | A suspended host or a clock correction would start a storm of jobs. |
+| Catch up at most five minutes | Run every missed minute | A suspended host or clock correction could otherwise start many delayed jobs at once. |
 | Exit at once with status 0 on stop | Wait for running jobs | The stop takes no time and reports success; the kernel ends the jobs with process 1. |
 
 ## 10. Quality Requirements

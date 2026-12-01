@@ -1,5 +1,12 @@
 # Changelog
 
+- 2026-12-01 **1.4.5**
+    - After the clock jumps backwards, no job runs until the clock passes the newest minute that already ran; before, the jobs of the minutes after the jump ran a second time
+    - A push cancels the pipeline of an earlier commit of the same branch; a run started by hand is never cancelled
+    - Every run of the end-to-end suite has a compose project and image tags of its own, takes the lock of its checkout first and removes only a stack whose containers carry its owner label, so a second checkout or run no longer deletes the stack of the first; the containers carry `claude.machine-run`
+    - A unit test feeds the scheduler clock jumps in both directions (`npm run test:unit`)
+    - Documentation groups image derivation, schedules, configuration, logs and validation for operators and separates development details
+
 - 2026-11-30 **1.4.4**
     - The architecture of the image and its cron program is documented in `ARCHITECTURE.md`, with diagrams
 

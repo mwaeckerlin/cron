@@ -557,6 +557,16 @@ struct Running {
   timespec start;
 };
 
+// the minutes whose jobs are due when the clock shows `minute`; `last` is the
+// newest minute already handled
+std::vector<long> due_minutes(long &last, long minute) {
+  std::vector<long> due;
+  if (minute <= last) return due;  // same minute or the clock went back: nothing runs twice
+  for (long m = (minute - last > CATCH_UP_MINUTES ? minute : last + 1); m <= minute; ++m) due.push_back(m);
+  last = minute;
+  return due;
+}
+
 class Daemon {
 public:
   Daemon(std::vector<Job> jobs, int debug) : jobs_(std::move(jobs)), debug_(debug) {}
@@ -589,19 +599,13 @@ public:
       reap();
       handle_signals();
       if (stopping_) break;
-      const long minute = std::time(nullptr) / 60;
-      if (minute <= last) {
-        last = std::min(last, minute);  // the clock went back: nothing runs twice
-        continue;
-      }
-      for (long m = (minute - last > CATCH_UP_MINUTES ? minute : last + 1); m <= minute; ++m) {
+      for (const long m : due_minutes(last, std::time(nullptr) / 60)) {
         const time_t t = m * 60;
         std::tm tm{};
         localtime_r(&t, &tm);
         for (const auto &job : jobs_)
           if (!job.schedule.reboot && matches(job.schedule, tm)) spawn(job);
       }
-      last = minute;
     }
     log("stopped, " + std::to_string(running_.size()) + " running jobs end with the container");
     return 0;

@@ -9,13 +9,22 @@
 # Usage: bash tests/run-e2e.sh
 set -euo pipefail
 
-cd "$(dirname "$0")/e2e"
-IMAGE="mwaeckerlin/cron-e2e"
+TESTS="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(dirname "${TESTS}")"
+cd "${TESTS}/e2e"
 
-cleanup() {
-    docker compose --profile broken down -v --remove-orphans > /dev/null 2>&1 || true
-}
-trap cleanup EXIT
+# two runs, also of two checkouts, share no project, container, network or image
+E2E_OWNER="$(printf '%s' "${ROOT}" | sha256sum | cut -c1-8)"
+export E2E_OWNER
+export E2E_RUN="${E2E_OWNER}-$$"
+export COMPOSE_PROJECT_NAME="cron-e2e-${E2E_RUN}"
+IMAGE="mwaeckerlin/cron-e2e:${E2E_RUN}"
+E2E_IMAGES="mwaeckerlin/cron-e2e-base:${E2E_RUN} ${IMAGE} mwaeckerlin/cron-e2e-demo:${E2E_RUN} mwaeckerlin/cron-e2e-broken:${E2E_RUN}"
+
+# shellcheck source=e2e-stack.sh
+source "${TESTS}/e2e-stack.sh"
+e2e_lock "${ROOT}" || exit 1
+trap e2e_cleanup EXIT
 
 PASS=0
 FAIL=0

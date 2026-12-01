@@ -59,6 +59,30 @@ The e2e stack (`tests/e2e/`) builds `mwaeckerlin/cron` from this project's sourc
 - **F13** `tests/run-e2e.sh` › periodic_schedule_invalid_reported — a command appended to `CRON_DAILY` and four fields in `CRON_WEEKLY` are reported with line and variable name, status 1, and the appended command is never listed as a job.
 - **F13** `tests/run-e2e.sh` › periodic_schedule_invalid_refuses_start — a container with a command appended to `CRON_DAILY` does not start and names the variable.
 
+## Unit backend (`tests/run-unit.sh`, `tests/unit/scheduler.cpp`)
+
+The test compiles `cron.cpp` with the test in a container and gives `due_minutes` the clock as minute numbers.
+
+- **F2** `tests/unit/scheduler.cpp` › next_minute_runs — the next minute is due.
+- **F2** `tests/unit/scheduler.cpp` › same_minute_runs_nothing — a repeated reading of the same minute runs nothing.
+- **F2** `tests/unit/scheduler.cpp` › forward_jump_within_catch_up_runs_every_minute — a jump forward by five minutes runs each minute in between.
+- **F2** `tests/unit/scheduler.cpp` › forward_jump_beyond_catch_up_runs_current_minute — a jump forward by six minutes runs only the current minute.
+- **F2** `tests/unit/scheduler.cpp` › backward_jump_runs_nothing — a jump back from minute 100 to 90 runs nothing.
+- **F2** `tests/unit/scheduler.cpp` › minute_after_backward_jump_does_not_repeat — minute 91 after that jump runs nothing, because it already ran.
+- **F2** `tests/unit/scheduler.cpp` › clock_replays_minutes_after_backward_jump_without_repeat — the clock reads 90, 91, 92, 99, 100, 101, 102 after 100: only 101 and 102 run.
+- **F2** `tests/unit/scheduler.cpp` › backward_jump_then_forward_jump_keeps_catch_up — after a backward jump, a forward jump of three minutes past the newest handled minute runs those three.
+
+## Ownership of the e2e stack (`tests/e2e-ownership.sh`)
+
+The test sources `tests/e2e-stack.sh` with a fake `docker` first in `PATH`; no stack is started.
+
+- **F1** `tests/e2e-ownership.sh` › failed_listing_keeps_the_stack — when `docker ps` fails, nothing is removed.
+- **F1** `tests/e2e-ownership.sh` › container_of_another_owner_keeps_the_stack — a container with another owner label keeps the stack.
+- **F1** `tests/e2e-ownership.sh` › own_containers_are_removed — containers with this checkout's label are removed with the images of the run.
+- **F1** `tests/e2e-ownership.sh` › stack_without_containers_is_removed — a stack without containers is cleaned up.
+- **F1** `tests/e2e-ownership.sh` › run_does_not_start_while_the_lock_is_held — a second run of the checkout stops before it changes anything.
+- **F1** `tests/e2e-ownership.sh` › run_starts_when_the_lock_is_free — the lock is taken when free.
+
 ## Image contract (`tests/image-contract.sh`)
 
 - **F11** `tests/image-contract.sh` › no sh, no bash, no busybox, no perl, runs unprivileged — for `mwaeckerlin/cron` and the derived `mwaeckerlin/cron-demo`.
