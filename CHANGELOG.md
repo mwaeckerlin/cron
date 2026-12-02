@@ -1,4 +1,6 @@
-# Changelog
+- 2026-12-01 **1.4.6**
+    - Publication diagrams show the run-specific architecture tags and explain that these staging tags remain in the registry. Runtime tags keep their existing names.
+    - `npm test` no longer builds the images with `npm run build` before the image contract, which checks the images of the build; the extra build resolved the parent images again and could build the whole image a second time in the pipeline
 
 - 2026-12-01 **1.4.5**
     - After the clock jumps backwards, no job runs until the clock passes the newest minute that already ran; before, the jobs of the minutes after the jump ran a second time

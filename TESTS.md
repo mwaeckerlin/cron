@@ -78,7 +78,10 @@ The test sources `tests/e2e-stack.sh` with a fake `docker` first in `PATH`; no s
 
 - **F1** `tests/e2e-ownership.sh` › failed_listing_keeps_the_stack — when `docker ps` fails, nothing is removed.
 - **F1** `tests/e2e-ownership.sh` › container_of_another_owner_keeps_the_stack — a container with another owner label keeps the stack.
+- **F1** `tests/e2e-ownership.sh` › unlabelled_container_keeps_the_stack — a container without owner label keeps the stack.
+- **F1** `tests/e2e-ownership.sh` › own_containers_then_unlabelled_one_keep_the_stack — own containers followed by an unlabelled one keep the stack.
 - **F1** `tests/e2e-ownership.sh` › own_containers_are_removed — containers with this checkout's label are removed with the images of the run.
+- **F1** `tests/e2e-ownership.sh` › failed_down_fails_the_cleanup — when `compose down` fails, the cleanup ends with an error and removes no image.
 - **F1** `tests/e2e-ownership.sh` › stack_without_containers_is_removed — a stack without containers is cleaned up.
 - **F1** `tests/e2e-ownership.sh` › run_does_not_start_while_the_lock_is_held — a second run of the checkout stops before it changes anything.
 - **F1** `tests/e2e-ownership.sh` › run_starts_when_the_lock_is_free — the lock is taken when free.
@@ -90,3 +93,7 @@ The test sources `tests/e2e-stack.sh` with a fake `docker` first in `PATH`; no s
 ## Docs contract (`tests/docs-contract.sh`)
 
 - **F13** `tests/docs-contract.sh` › every_variable_documented — every `CRON_*` variable the Dockerfile sets stands in the configuration table of the README.
+
+## Workflow contract (`tests/pipeline-contract.sh`)
+
+- **F1** `tests/pipeline-contract.sh` › test_reads_built_image — no npm script named `test` or `test:*`, no pre or post script and no script they call with `npm run` builds an image, so the test step of the pipeline tests the image of its build step (regression: `npm run build` inside `test:image` built the image a second time and resolved its parent images again).

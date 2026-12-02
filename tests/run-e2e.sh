@@ -24,7 +24,8 @@ E2E_IMAGES="mwaeckerlin/cron-e2e-base:${E2E_RUN} ${IMAGE} mwaeckerlin/cron-e2e-d
 # shellcheck source=e2e-stack.sh
 source "${TESTS}/e2e-stack.sh"
 e2e_lock "${ROOT}" || exit 1
-trap e2e_cleanup EXIT
+# a failed cleanup fails the run; nothing starts after it
+trap 'status=$?; e2e_cleanup || status=1; exit "${status}"' EXIT
 
 PASS=0
 FAIL=0

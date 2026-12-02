@@ -54,3 +54,7 @@ services:
       additional_contexts:
         mwaeckerlin/cron: service:base
     profiles: [broken]
+
+networks:
+  default:
+    labels: *labels

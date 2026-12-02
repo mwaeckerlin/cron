@@ -161,7 +161,7 @@ npm test        # docs contract, image contract, end to end suite
 npm run deploy  # pushes both images to Docker Hub
 ```
 
-`npm test` checks that every feature in [FEATURES.md](FEATURES.md) has a test in [TESTS.md](TESTS.md), that both images contain no shell, no busybox and no perl, and runs the end to end suite in `tests/e2e/`: an image derived as shown above runs real jobs every minute, so the suite takes about two minutes.
+`npm test` checks that every feature in [FEATURES.md](FEATURES.md) has a test in [TESTS.md](TESTS.md), that both images contain no shell, no busybox and no perl, and runs the end to end suite in `tests/e2e/`: an image derived as shown above runs real jobs every minute, so the suite takes about two minutes. The image contract does not build the images; it checks the images of the last `npm run build`.
 
 The cron program is [cron.cpp](cron.cpp), compiled statically in the build stage of the [Dockerfile](Dockerfile).
 
